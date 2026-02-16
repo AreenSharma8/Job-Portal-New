@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: jobportal-mongodb
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASS:-password123}
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - jobportal-network
+
+  # API Gateway - Routes requests to services
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.gateway
+    container_name: jobportal-gateway
+    restart: unless-stopped
+    ports:
+      - '5000:5000'
+    env_file: .env
+    depends_on:
+      - mongodb
+    networks:
+      - jobportal-network
+
+  # Authentication Service - User registration, login, token management
+  auth-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_DIR: services/auth-service
+    container_name: jobportal-auth
+    restart: unless-stopped
+    ports:
+      - '5001:5001'
+    env_file: .env
+    depends_on:
+      - mongodb
+    networks:
+      - jobportal-network
+
+  # User Service - User profile management
+  user-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_DIR: services/user-service
+    container_name: jobportal-user
+    restart: unless-stopped
+    ports:
+      - '5002:5002'
+    env_file: .env
+    depends_on:
+      - mongodb
+    networks:
+      - jobportal-network
+
+  # Client - React Frontend
+  client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.client
+    container_name: jobportal-client
+    restart: unless-stopped
+    ports:
+      - '80:80'
+    depends_on:
+      - gateway
+    networks:
+      - jobportal-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  jobportal-network:
+    driver: bridge
